@@ -1,0 +1,51 @@
+{
+ "built_at": "2026-10-17T17:26:49",
+ "editions": [
+  {
+   "edition_id": "IR-JAN26",
+   "edition_code": "IR-JAN26",
+   "source_file": "insideracing_jan_to_mar2026.pdf",
+   "sha256": "06b3e4e0c448a02aab9e084dfe7be165dd5bfeb5df70ebb4b5ac29d30ddaba26",
+   "coverage_start": "2026-01-01",
+   "coverage_end": "2026-03-31",
+   "pages": "23-41",
+   "meetings": 135,
+   "races": 1043
+  },
+  {
+   "edition_id": "IR-FEB26",
+   "edition_code": "IR-FEB26",
+   "source_file": "insideracing_feb_to_apr2026.pdf",
+   "sha256": "11004977f36fc3273b2d3fa23a320491bdb1881f813988a427c814dc84bae7a2",
+   "coverage_start": "2026-02-01",
+   "coverage_end": "2026-04-30",
+   "pages": "24-43",
+   "meetings": 138,
+   "races": 1082
+  },
+  {
+   "edition_id": "IR-MAY26",
+   "edition_code": "IR-MAY26",
+   "source_file": "insideracing_may_to_jul2026.pdf",
+   "sha256": "525c691de2a04265a3a904e40a2009137fce5fd763eae47b9a6dca10ed1b54f7",
+   "coverage_start": "2026-05-01",
+   "coverage_end": "2026-07-31",
+   "pages": "24-40",
+   "meetings": 124,
+   "races": 978
+  },
+  {
+   "edition_id": "IR-OCT26",
+   "edition_code": "IR-OCT26",
+   "source_file": "IR-OCT26-FA2.pdf",
+   "sha256": "132155c0a8ce4ebee9b82af455a5533ee18f49709c05007c15c336e39e3087a1",
+   "coverage_start": "2026-10-01",
+   "coverage_end": "2026-12-31",
+   "pages": "28-50",
+   "meetings": 131,
+   "races": 1053
+  }
+ ],
+ "latest_edition": "IR-OCT26",
+ "race_count": 3466
+}

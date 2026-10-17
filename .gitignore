@@ -25,4 +25,3 @@ config.local.toml
 data/work/
 data/*.db
 data/*.tmp
-web/data/

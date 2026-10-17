@@ -35,7 +35,16 @@ The plan and design decisions are in [docs/REBUILD_PLAN.md](docs/REBUILD_PLAN.md
 pip install -r requirements.txt
 python -m irpipe run      # check racing.com for a new issue, download it, rebuild, export
 python -m irpipe build    # rebuild from the PDFs already in data/input (no download)
+python -m irpipe publish  # run, then commit web/data and push -> the live site updates
 ```
+
+**Monthly routine:** run `python -m irpipe publish` once the new Inside Racing issue appears on racing.com.
+Read `data/output/changes_<edition>.md` (or the *What changed* tab) for what moved since the last issue.
+
+### Hosting
+The page is hosted on GitHub Pages. `.github/workflows/pages.yml` publishes the `web/` folder whenever
+it changes on `main`. The PDFs, database and API key stay on this machine; only the page and its JSON
+data are public.
 
 Every run rebuilds the whole database from all the PDFs in `data/input/`, oldest first, so the same
 PDFs always give the same result. Parsed PDFs are cached in `data/work/parsed/`, so re-runs are quick.
