@@ -8,7 +8,24 @@ Outputs:
 - `data/output/inside_racing_races.xlsx`, an Excel workbook (races, meetings, changes, venues, parse issues)
 - `data/output/changes_<edition>.md`, the "what changed" report for the newest issue
 - `data/racing.db`, a SQLite master store with every edition kept
-- `web/data/*.json`, the data for the web page (coming next)
+- `web/`, the race planner web page (static HTML/JS, reads `web/data/*.json`)
+
+## The web page
+
+Three tabs:
+- **Explore races**: filter by date, metro/country, venue, distance, class / rating, horse age, sex
+  eligibility, prizemoney, session, flat/jumps, VOBIS, or free text. Click a race for its full conditions,
+  entries/acceptance times and racing.com status. *Copy link* shares the exact filter; *Download CSV* exports it.
+- **Similar races**: pick a race and set the tolerance on each condition (days either side, distance ±m,
+  rating ± points or same class, age, sex, where, prizemoney ±%). A per-day chart shows where similar races
+  stack up, and "same window last year" fills in once older issues are loaded.
+- **What changed**: changes between consecutive issues, plus racing.com flags (abandoned, transferred venue).
+
+To preview it locally after a build:
+```bash
+python -m http.server 8765 --directory web
+```
+Then open http://localhost:8765. It has to be served (rather than opened as a file) so it can load the JSON.
 
 The plan and design decisions are in [docs/REBUILD_PLAN.md](docs/REBUILD_PLAN.md).
 

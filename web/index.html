@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VIC Race Planner</title>
+  <meta name="description" content="Explore upcoming Victorian races by distance, conditions and track, and find similar races clustered in the calendar.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>VIC Race Planner</h1>
+      <p class="sub" id="meta-line">Loading…</p>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="explore" aria-selected="true">Explore races</button>
+      <button role="tab" data-tab="similar" aria-selected="false">Similar races</button>
+      <button role="tab" data-tab="changes" aria-selected="false">What changed</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============================== EXPLORE ============================== -->
+    <section id="tab-explore" class="tab-panel">
+      <form id="filters" class="filters" autocomplete="off">
+        <div class="f-group">
+          <label>From <input type="date" name="from"></label>
+          <label>To <input type="date" name="to"></label>
+        </div>
+        <div class="f-group">
+          <label>Area
+            <select name="area">
+              <option value="">All</option>
+              <option value="metro">Metro</option>
+              <option value="country">Country</option>
+            </select>
+          </label>
+          <details class="multi" id="venue-multi">
+            <summary>Venues <span class="count" data-for="venues">all</span></summary>
+            <div class="multi-body">
+              <input type="search" placeholder="Filter venues" class="multi-search">
+              <div class="multi-actions"><button type="button" data-act="none">Clear</button></div>
+              <div class="multi-list" id="venue-list"></div>
+            </div>
+          </details>
+        </div>
+        <div class="f-group">
+          <label>Distance (m)
+            <span class="pair"><input type="number" name="dmin" placeholder="min" step="50" min="0">
+            <input type="number" name="dmax" placeholder="max" step="50" min="0"></span>
+          </label>
+        </div>
+        <div class="f-group">
+          <details class="multi" id="class-multi">
+            <summary>Class <span class="count" data-for="classes">all</span></summary>
+            <div class="multi-body">
+              <div class="multi-list" id="class-list"></div>
+              <label class="inline">Rating
+                <span class="pair"><input type="number" name="rmin" placeholder="min" min="0">
+                <input type="number" name="rmax" placeholder="max" min="0"></span>
+              </label>
+              <p class="hint">Rating applies to BM and 0-xx races.</p>
+            </div>
+          </details>
+          <label>Horse age
+            <select name="age">
+              <option value="">Any</option>
+              <option value="2">2YO can enter</option>
+              <option value="3">3YO can enter</option>
+              <option value="4">4YO can enter</option>
+              <option value="5">5YO+ can enter</option>
+            </select>
+          </label>
+          <label>Sex
+            <select name="sex">
+              <option value="">All races</option>
+              <option value="open">No sex restriction</option>
+              <option value="fm">Fillies / mares races</option>
+              <option value="cg">Colts / geldings races</option>
+              <option value="elig-F">A filly can enter</option>
+              <option value="elig-M">A mare can enter</option>
+              <option value="elig-G">A gelding can enter</option>
+              <option value="elig-C">A colt can enter</option>
+            </select>
+          </label>
+        </div>
+        <div class="f-group">
+          <label>Min prizemoney
+            <input type="number" name="pmin" placeholder="$" step="5000" min="0">
+          </label>
+          <label>Session
+            <select name="session">
+              <option value="">Any</option>
+              <option>Day</option><option>Twilight</option><option>Night</option>
+            </select>
+          </label>
+          <label>Type
+            <select name="kind">
+              <option value="">Any</option>
+              <option value="Flat">Flat</option>
+              <option value="Jumps">Jumps</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" name="vobis"> VOBIS bonus</label>
+        </div>
+        <div class="f-group grow">
+          <label class="grow">Search <input type="search" name="q" placeholder="Race name, venue, condition text…"></label>
+          <button type="button" id="reset-filters" class="ghost">Reset</button>
+        </div>
+      </form>
+
+      <div class="result-bar">
+        <p id="explore-count" class="count-line"></p>
+        <div class="result-actions">
+          <button type="button" id="copy-link" class="ghost">Copy link</button>
+          <button type="button" id="download-csv" class="ghost">Download CSV</button>
+        </div>
+      </div>
+      <div id="coverage-note" class="note" hidden></div>
+      <div class="table-wrap">
+        <table class="races" id="explore-table">
+          <thead><tr>
+            <th data-sort="meeting_date">Date</th><th data-sort="venue_name">Venue</th>
+            <th data-sort="race_number" class="num">R</th><th>Race</th>
+            <th data-sort="distance_m" class="num">Dist</th><th data-sort="class_code">Class</th>
+            <th>Age</th><th>Sex</th><th data-sort="prizemoney" class="num">Prize</th><th>Notes</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" id="more" class="ghost wide" hidden>Show more</button>
+    </section>
+
+    <!-- ============================== SIMILAR ============================== -->
+    <section id="tab-similar" class="tab-panel" hidden>
+      <div class="similar-intro" id="similar-empty">
+        <p><strong>Pick a race to compare.</strong> Open any race in <em>Explore races</em> and press
+          <em>Find similar races</em>, or search below.</p>
+        <label class="grow">Find a race <input type="search" id="ref-search" placeholder="e.g. Flemington BM78 1600"></label>
+        <ul id="ref-results" class="ref-results"></ul>
+      </div>
+
+      <div id="similar-body" hidden>
+        <div class="ref-card" id="ref-card"></div>
+
+        <form id="tolerances" class="filters tol" autocomplete="off">
+          <div class="f-group">
+            <label>Days either side <input type="number" name="days" value="14" min="0" max="120"></label>
+            <label>Distance ± m <input type="number" name="dist" value="200" min="0" step="50"></label>
+          </div>
+          <div class="f-group">
+            <label>Class
+              <select name="cls">
+                <option value="rating">Rating within ±</option>
+                <option value="code">Same class</option>
+                <option value="type">Same class type</option>
+                <option value="any">Any class</option>
+              </select>
+            </label>
+            <label class="rating-tol">± points <input type="number" name="rpts" value="6" min="0" max="40"></label>
+          </div>
+          <div class="f-group">
+            <label>Age
+              <select name="age">
+                <option value="same">Same as this race</option>
+                <option value="overlap">Overlapping ages</option>
+                <option value="2">2YO can enter</option>
+                <option value="3">3YO can enter</option>
+                <option value="4">4YO can enter</option>
+                <option value="5">5YO+ can enter</option>
+                <option value="any">Any</option>
+              </select>
+            </label>
+            <label>Sex
+              <select name="sex">
+                <option value="same">Same as this race</option>
+                <option value="overlap">Overlapping</option>
+                <option value="F">A filly can enter</option>
+                <option value="M">A mare can enter</option>
+                <option value="G">A gelding can enter</option>
+                <option value="C">A colt can enter</option>
+                <option value="any">Any</option>
+              </select>
+            </label>
+          </div>
+          <div class="f-group">
+            <label>Where
+              <select name="where">
+                <option value="any">Anywhere in VIC</option>
+                <option value="area">Same area (metro / country)</option>
+                <option value="venue">Same venue</option>
+              </select>
+            </label>
+            <label>Prizemoney ± %
+              <input type="number" name="ppct" placeholder="any" min="0" max="500" step="10">
+            </label>
+            <label class="check"><input type="checkbox" name="kind" checked> Same type (flat / jumps)</label>
+          </div>
+        </form>
+
+        <div class="stat-row" id="similar-stats"></div>
+        <figure class="chart-card">
+          <figcaption>
+            <span class="chart-title">Similar races per day</span>
+            <span class="chart-sub" id="chart-sub"></span>
+          </figcaption>
+          <div id="chart" class="chart" role="img"></div>
+          <div id="chart-tip" class="tip" hidden></div>
+        </figure>
+        <div class="table-wrap">
+          <table class="races" id="similar-table">
+            <thead><tr>
+              <th>Date</th><th class="num">Days</th><th>Venue</th><th class="num">R</th><th>Race</th>
+              <th class="num">Dist</th><th>Class</th><th>Age</th><th>Sex</th><th class="num">Prize</th><th>Notes</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== CHANGES ============================== -->
+    <section id="tab-changes" class="tab-panel" hidden>
+      <form class="filters" id="change-filters">
+        <div class="f-group">
+          <label>Edition <select name="edition" id="edition-select"></select></label>
+          <label>Show
+            <select name="severity">
+              <option value="">All changes</option>
+              <option value="material" selected>Material only</option>
+              <option value="check">Needs checking</option>
+              <option value="cosmetic">Cosmetic (names, numbers)</option>
+            </select>
+          </label>
+        </div>
+      </form>
+      <p class="hint">Changes compare each Inside Racing issue with the one before it, for the dates both cover.
+        Races are matched on their conditions, so race renumbering and sponsor renames show up as cosmetic changes.</p>
+      <div id="changes-summary" class="stat-row"></div>
+      <div class="table-wrap">
+        <table class="races" id="changes-table">
+          <thead><tr><th>Date</th><th>Venue</th><th class="num">R</th><th>Race</th><th>Change</th><th>Was</th><th>Now</th><th>Detail</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <h2 class="section-h">racing.com cross-check</h2>
+      <p class="hint">Meetings where racing.com shows something different (abandoned, transferred venue, or not listed).</p>
+      <div class="table-wrap">
+        <table class="races" id="flags-table">
+          <thead><tr><th>Date</th><th>Venue (Inside Racing)</th><th>racing.com says</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Race detail drawer -->
+  <dialog id="race-dialog">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">✕</button></form>
+    <div id="race-detail"></div>
+  </dialog>
+
+  <footer class="foot">
+    <p>Built from Inside Racing race programs (Racing Victoria) with racing.com meeting data. Always check the
+      official conditions before nominating.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
