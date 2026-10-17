@@ -28,7 +28,8 @@ the stacking repeats each season.
 ## Architecture
 
 ```
-fetch  → download issue PDF (URL given per issue) into data/input/
+fetch  → find the issue link on racing.com homepage, download the PDF into data/input/ (skip if already held)
+meetings → pull racing.com meetings for the issue's months (venueCode, status, day/night)
 extract → auto-detect race-program pages, column-aware text (existing Stage 1 logic)
 parse  → meetings → races → fields (existing Stage 2–4 logic, cleaned up)
 derive → class, age, sex, set weights, handicap, VOBIS, date fields (existing Stage 5)
@@ -65,8 +66,9 @@ Race numbers are set after fields are confirmed, and race names change as sponso
 Venue names also carry sponsor prefixes (`LADBROKES GEELONG`, `BET365 MILDURA`, `SPORTSBET SANDOWN HILLSIDE`).
 So **neither race number nor race name can be part of a race's identity.**
 
-- **Meeting key** = meeting date + *canonical venue* (sponsor prefix stripped via the `venues` table,
-  e.g. `SPORTSBET SANDOWN HILLSIDE` → `SANDOWN HILLSIDE`).
+- **Meeting key** = meeting date + racing.com `venueCode`. Inside Racing venue names are resolved to it
+  through the alias list in the `venues` table, e.g. `SPORTSBET SANDOWN HILLSIDE` → Sandown Hillside.
+  Unknown names are reported so they can be added.
 - **Race match within a meeting:** pair races between the old and new edition by their conditions
   fingerprint (age + class + distance + sex). If the fingerprints are ambiguous (e.g. two BM58 1200m
   races), break the tie on prizemoney, then on race order. Races left over count as added or removed.
@@ -87,14 +89,36 @@ A static page (no server) that reads the exported JSON:
 - change notifications for the latest edition
 - year-on-year view: the same window in each season
 
-### Optional second source: racing.com GraphQL (meetings by month)
-Could provide meeting lists (venue, date, clubCategory, day/night, trial/picnic/jump-out) for
-cross-checking parsed meetings and seeding the venue table. It has **no race conditions**, so it can't
-replace Inside Racing. The API key is hardcoded and may rotate. **Terms of use are not reviewed. Keep it
-off by default until they are.**
+### Supporting source: racing.com GraphQL meetings (`GetMeetingByMonth`)
+From `racing-calendar-scraper/scripts/racingcom_getmeeting.py`. Tested 2026-10-17: it returned 200, with
+48 VIC race meetings for Nov 2026. It has **no race conditions**, so Inside Racing stays the primary source.
+It feeds a `meetings_rc` table and is used for:
+- **Canonical venues:** `venueCode` stays stable when a sponsor changes
+  (e.g. 416 = `Warracknabeal` / `BetDeluxe Warracknabeal`). The `venues` table is keyed on venueCode,
+  with the Inside Racing and racing.com spellings stored as aliases.
+- **Meeting cross-check:** meetings racing.com lists that the parser missed, or the reverse, go
+  into the run report.
+- **Status:** `Abandoned`, `Nominations`, `Weights`, `Results`, etc. Abandoned meetings get flagged on the page.
+- **Extra attributes:** day/night, picnic, trial/jump-out (excluded), clubCategory (a second
+  Metro/Country check against the Inside Racing colour).
+- **Meeting-level history:** past months are available (data back to Aug 2025), so year-on-year
+  meeting counts per venue work even before race-condition backfill.
+
+Handling: the API key moves out of the script into an untracked local config file (`config.local.toml`
+or `.env`). If the call fails, the run carries on without it and logs a warning. Terms of use are still
+unreviewed (as the scraper notes say). That's the user's call; the step can be switched off.
+
+Not yet explored: `GetEntryDetailByYearMonth` (in `racing_entrydetail_test.py`) and the racing.com
+race pages (`/form/<date>/<venue>/race/<n>`), which could be backfill sources for past race conditions.
 
 ## Hosting
 GitHub Pages or similar, to keep it cheap. No login for now. The page is static and the data is exported JSON.
+
+## Repository layout
+- `racing-calendar-scraper/` is its own git repo, with a GitHub remote and a hardcoded API key. It stays
+  separate and is git-ignored here. The one query we need is rewritten inside the new package.
+- New code goes in `irpipe/` (a Python package). The old `src/` scripts are kept until the rebuild matches or beats them,
+  then removed.
 
 ## Sequencing
 1. Get the current edition (OCT26) parsed end to end into the database, then into Excel and the web page.

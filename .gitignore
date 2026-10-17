@@ -13,3 +13,10 @@ data/output/
 
 # Saved web page dumps
 racingcom/
+
+# Separate repo (own GitHub remote, contains API key)
+racing-calendar-scraper/
+
+# Local secrets
+.env
+config.local.toml
