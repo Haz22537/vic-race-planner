@@ -1,0 +1,24 @@
+# Inside Racing pipeline settings (safe to commit).
+# Secrets (the racing.com API key) go in config.local.toml, which git ignores.
+
+[paths]
+input_dir = "data/input"      # Inside Racing PDFs (every edition is kept here)
+work_dir = "data/work"        # debug files and caches
+output_dir = "data/output"    # Excel workbook and change reports
+db = "data/racing.db"         # master store (rebuilt from the PDFs each run)
+venues = "config/venues.csv"  # venue table - add region / distance columns here
+web_data = "web/data"         # JSON for the web page
+
+[pipeline]
+# PDFs in input_dir to ignore (not full editions)
+exclude = ["page_sample_for_errors.pdf"]
+
+[fetch]
+homepage = "https://www.racing.com/"
+link_label = "Inside Racing Calendar"
+
+[racingcom]
+enabled = true                # meetings cross-check; set false to skip
+endpoint = "https://graphql.rmdprod.racing.com/"
+delay_seconds = 0.75
+# api_key = "..."            -> put this in config.local.toml

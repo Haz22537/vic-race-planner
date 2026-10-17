@@ -1,142 +1,66 @@
-# Inside Racing Calendar – PDF to CSV Pipeline
+# Inside Racing Race Planner – pipeline
 
-## Overview
-This project converts **Inside Racing** PDF race programs into clean, structured **CSV datasets** suitable for **Excel, Power Query, Power BI, and BI-style analysis**.
+Turns the **Inside Racing** race program PDFs (Racing Victoria's 3-month calendar) into one
+dataset of Victorian races. Use it to plan race programs for horses and to spot periods where similar
+races are stacked together.
 
-The pipeline is deliberately **staged and conservative**:
-- Each stage solves one problem only
-- Raw text is preserved as long as possible
-- No guessing or over-engineering
-- Designed for repeatable monthly use
+Outputs:
+- `data/output/inside_racing_races.xlsx`, an Excel workbook (races, meetings, changes, venues, parse issues)
+- `data/output/changes_<edition>.md`, the "what changed" report for the newest issue
+- `data/racing.db`, a SQLite master store with every edition kept
+- `web/data/*.json`, the data for the web page (coming next)
 
-Current status: **Stages 1–4 complete and stable**.
+The plan and design decisions are in [docs/REBUILD_PLAN.md](docs/REBUILD_PLAN.md).
 
----
+## Running it
 
-## Tooling & Environment
-- **Language:** Python
-- **Editor:** VS Code
-- **Output format:** CSV (Excel-first workflow)
-- **Downstream tools:** Excel, Power Query, Power BI
-- **Operating principle:** staged parsing, deterministic rules
+```bash
+pip install -r requirements.txt
+python -m irpipe run      # check racing.com for a new issue, download it, rebuild, export
+python -m irpipe build    # rebuild from the PDFs already in data/input (no download)
+```
 
----
+Every run rebuilds the whole database from all the PDFs in `data/input/`, oldest first, so the same
+PDFs always give the same result. Parsed PDFs are cached in `data/work/parsed/`, so re-runs are quick.
 
-## Pipeline Architecture
+### Settings
+- `config.toml`: paths, PDFs to ignore, racing.com on/off (tracked in git)
+- `config.local.toml`: the racing.com API key (**not** tracked; create it on a new machine):
+  ```toml
+  [racingcom]
+  api_key = "..."
+  ```
+- `config/venues.csv`: one row per venue (keyed on racing.com `venue_code`). It's generated, and your
+  edits to `venue_name`, `region`, `metro_country`, `km_from_melbourne` and `notes` are kept on later runs.
 
-### Stage 1 – Raw Text Extraction
-**Input:** Inside Racing PDF  
-**Output:** `stage1_raw_text.txt`
+## How it works (`irpipe/`)
 
-- Extracts linear text from PDF
-- Headers and footers removed via margin cropping
-- No parsing or assumptions
-- This file is the canonical raw source
+| Module | Job |
+|---|---|
+| `fetch.py` | finds the "Inside Racing Calendar" link on racing.com and downloads the PDF if it's new |
+| `extract.py` | finds the race program pages, reads the 4 columns, and tags each line by font: venue / date / race header / race title / section / body. The venue colour gives Metro (red) or Country (blue) |
+| `parse.py` | splits the lines into meetings and races, and parses distance, class, age, sex, prizemoney, VOBIS, flags |
+| `racingcom.py` | gets racing.com meetings per month (cached), giving stable venue codes, status (Abandoned…) and transfers |
+| `venues.py` | venue identity and `config/venues.csv` |
+| `pipeline.py` | loads editions oldest to newest, matches races between editions, and records changes |
+| `store.py` / `export.py` | SQLite, Excel, JSON and the change report |
 
----
+### Matching races between editions
+Race numbers are set after fields are confirmed, and race and venue names change with sponsors. So races
+are matched within a meeting (date + venue code) **by their conditions**: distance, class, age, sex and
+prizemoney, with name and number only as tie-breakers. Changes are graded:
+- **material**: distance, class, age, sex, prizemoney, VOBIS, set weights / handicap, races or meetings
+  added, removed or moved
+- **check**: a value read in one edition but not the other (usually a PDF quirk)
+- **cosmetic**: race number, race name, how the venue is printed
 
-### Stage 2 – Meeting Segmentation
-**Input:** `stage1_raw_text.txt`  
-**Output:** `stage2_meetings.csv`
+Weak matches are labelled "please check" rather than forced.
 
-**Schema**
-- `meeting_id` (synthetic, M000001+)
-- `meeting_date`
-- `meeting_venue`
-- `meeting_text`
-- `source_month`
+## Legacy
+`src/` holds the original stage 1–5 scripts. They're kept for reference until the new pipeline has
+fully replaced them.
 
-**Rule**
-A meeting starts when:
-1. A venue line appears in ALL CAPS
-2. The following line is a date (e.g. `SATURDAY, 17 JANUARY 2026`)
-
-Meeting IDs are sequential and synthetic.
-
----
-
-### Stage 3 – Race Segmentation (FINAL)
-**Input:** `stage2_meetings.csv`  
-**Output:** `stage3_races.csv`
-
-**Schema**
-- `meeting_id`
-- `meeting_date`
-- `meeting_venue`
-- `race_number`
-- `race_text`
-- `source_month`
-
-**Key Rules**
-- The true race header (type + distance) is **one line above** the race-number line
-- Race-number lines match: `^\d{1,2}\. `
-- Each race starts one line above its race number
-- Duplicate race numbers within a meeting are discarded
-  - This safely removes ballot dot points (e.g. `1. Horses that...`)
-
-This stage is intentionally structural only.
-
----
-
-### Stage 4 – Field Extraction
-**Input:** `stage3_races.csv`  
-**Output:** `stage4_races_parsed.csv`
-
-**Extracted Fields**
-- `race_type_distance`
-- `race_name`
-- `distance_m`
-- `prizemoney_total`
-- `restrictions_text`
-- `bonuses_text`
-- `conditions_text`
-- `parse_status`
-- `parse_notes`
-
-**Parsing Philosophy**
-- Conservative extraction only
-- Leave blanks where ambiguous
-- Preserve raw text for auditability
-- Excel / Power Query handles normalization
-
----
-
-## Known Edge Cases
-- Some prizemoney strings may split across lines (`Of` / `$65,000`)
-- Rare and acceptable given downstream usage
-- Balloting sections may contain numbered dot points (handled in Stage 3)
-
----
-
-## File Outputs Summary
-
-| Stage | File |
-|------|------|
-| 1 | stage1_raw_text.txt |
-| 2 | stage2_meetings.csv |
-| 3 | stage3_races.csv |
-| 4 | stage4_races_parsed.csv |
-
----
-
-## Recommended Next Steps
-- Load Stage 4 output into Excel / Power Query
-- Create derived columns and flags there
-- Optionally add a small QA summary script
-- Parameterise for monthly automation once stable
-
----
-
-## Design Principles (Do Not Lose)
-- Staged parsing beats clever parsing
-- Preserve raw text
-- Structural correctness first
-- No semantic guessing
-- Fix issues at the earliest responsible stage
-
----
-
-## Status
-✅ Production-stable for JAN–MAR 2026  
-✅ Suitable for monthly reuse  
-✅ Ready for reporting and analysis
+## Design principles
+- Deterministic rules, no guessing: blanks plus `parse_notes` where something can't be read
+- Raw race text is kept for every race
+- Debug output for each edition in `data/work/<pdf name>/lines.tsv` (every line with its role)
