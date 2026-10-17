@@ -1,0 +1,276 @@
+📌 PROJECT CHECKPOINT — INSIDE RACING CALENDAR (STAGES 1–4 COMPLETE)
+1. Project Overview
+
+Objective
+Convert Inside Racing PDF race programs into a clean, repeatable, tabular dataset suitable for Excel / Power Query / BI use.
+
+Scope (current)
+
+Meetings
+
+Races
+
+Core race attributes (distance, prizemoney, class, conditions)
+
+No runners, acceptances, or results
+
+Key design principle
+
+Do NOT jump directly from PDF → perfect dataset.
+Instead: staged extraction with raw text preserved at every step.
+
+2. Environment & Tooling
+
+Language: Python
+
+Execution: VS Code
+
+Outputs: CSV (explicit decision — not JSON)
+
+Downstream: Excel / Power Query
+
+PDF extraction: already completed (Stage 1)
+
+3. Final Pipeline Architecture (Authoritative)
+Stage 1 — Raw text extraction (COMPLETE)
+
+Inputs
+
+Inside Racing PDF (e.g. JAN–MAR 2026)
+
+Output
+
+stage1_raw_text.txt
+
+Key details
+
+Headers and footers successfully removed via y-margin cropping
+
+No semantic parsing at this stage
+
+Raw, linear text only
+
+Stage 2 — Meeting segmentation (COMPLETE)
+
+Input
+
+stage1_raw_text.txt
+
+Output
+
+stage2_meetings.csv
+
+Schema
+
+meeting_id      (synthetic, M000001+)
+meeting_date    (string, unparsed)
+meeting_venue   (string, exact as printed)
+meeting_text    (full raw text for meeting)
+source_month    (e.g. "JAN–MAR 2026")
+
+
+Meeting detection rule (locked)
+
+A meeting starts when:
+
+Line i = VENUE (ALL CAPS)
+
+Line i+1 = DATE (e.g. "SATURDAY, 17 JANUARY 2026")
+
+Meeting ID
+
+Synthetic
+
+Sequential
+
+Zero-padded
+
+Starts at M000001
+
+Stage 3 — Race segmentation (FINAL, STABLE)
+
+Input
+
+stage2_meetings.csv
+
+Output
+
+stage3_races.csv
+
+Schema
+
+meeting_id
+meeting_date
+meeting_venue
+race_number
+race_text
+source_month
+
+
+Critical insights (hard-won, locked rules)
+
+Race header line
+
+The race type + distance line (e.g. 3YO & Up Mdn 1000 m)
+
+Appears exactly one line above the race-number line
+
+Race start rule
+
+Race starts at one line ABOVE the race-number line
+
+Race-number line format: ^\d{1,2}\.\s+
+
+Race end rule
+
+Ends immediately before the next race start
+
+Or end of meeting
+
+Balloting dot points bug (fixed)
+
+Balloting conditions often include numbered dot points:
+
+1. Horses that have had 3 or more starts…
+
+
+These were incorrectly detected as races
+
+Final fix
+
+Within each meeting:
+
+Keep the first occurrence of each race number
+
+Discard duplicate race numbers
+
+This safely removes ballot dot points without semantic inference
+
+Design choice
+
+No detection of “BALLOTING CONDITIONS”
+
+No semantic guessing
+
+Structural guard only
+
+Stage 4 — Field extraction (COMPLETE)
+
+Input
+
+stage3_races.csv
+
+Output
+
+stage4_races_parsed.csv
+
+Extracted fields
+
+race_type_distance   (first line of race_text)
+race_name            (from race-number line)
+distance_m           (regex: #### m)
+prizemoney_total     (regex: Of $##,###)
+restrictions_text    (raw, keyword-based)
+bonuses_text         (raw, keyword-based)
+conditions_text      (everything else)
+parse_status         (ok / partial / failed)
+parse_notes
+
+
+Important edge case
+
+Some races split prizemoney across lines:
+
+Of
+$65,000
+
+
+This caused rare missed extraction (~2 / 1000 races)
+
+Root cause identified, but user chose no change as current output is acceptable
+
+Parse philosophy
+
+Conservative
+
+Never guess
+
+Preserve raw text for auditability
+
+Let Excel / Power Query handle normalization
+
+4. Known Behaviours & Constraints (Intentional)
+
+CSV is the chosen interchange format (Excel-first workflow)
+
+Dates are strings, not datetimes
+
+Venues not normalized
+
+Class codes not standardized
+
+Conditions preserved verbatim
+
+Pipeline is deterministic and repeatable
+
+5. Quality Status
+
+Structural hierarchy is correct
+
+No duplicated races
+
+Race text is semantically ordered:
+
+Race type + distance
+
+Race number + name
+
+Prizemoney
+
+Conditions / ballot notes
+
+Output is stable across full JAN–MAR 2026 program
+
+6. Recommended Next Steps (Not Yet Implemented)
+
+Optional, low-risk
+
+Stage 4.1 QA summary (counts, missing fields)
+
+Stage 5 light derivations (flags only: Maiden / Handicap / BM / Set Weights)
+
+Downstream
+
+Load into Excel / Power Query
+
+Model, filter, and report there
+
+Avoid pushing analytics logic back into Python
+
+Automation
+
+Parameterise source PDF + month
+
+Re-run pipeline monthly
+
+Keep scripts unchanged unless structure breaks
+
+7. Key Design Philosophy (Do Not Lose This)
+
+Staged parsing beats clever parsing
+
+Preserve raw text until the last possible moment
+
+Structural correctness > semantic cleverness
+
+Avoid over-engineering
+
+When errors appear, fix the earliest responsible stage
+
+8. Canonical Instruction to Resume Work
+
+“We have a working 4-stage Inside Racing PDF → CSV pipeline.
+Stages 1–4 are complete and stable.
+Do not redesign.
+Do not collapse stages.
+Only make additive, conservative improvements.”

@@ -1,0 +1,333 @@
+PROJECT HANDOVER — INSIDE RACING RACE PROGRAM PIPELINE
+PURPOSE OF THIS DOCUMENT
+
+This document is a state checkpoint and full handover for an AI agent taking over the Inside Racing PDF → structured race dataset project.
+
+It captures:
+
+the problem definition
+
+the decisions made
+
+the obstacles encountered and resolved
+
+the current system state
+
+the agreed architectural plan
+
+the exact next step
+
+the remaining open decisions
+
+The goal is zero re-discovery and no repeated mistakes.
+
+PROJECT SUMMARY
+High-level goal
+
+Build a repeatable, deterministic monthly pipeline that converts Inside Racing race program PDFs into a structured dataset with one row per race, suitable for downstream modeling in Power Query.
+
+This is not a formatting task and not an AI inference task.
+
+It is a rule-based parsing pipeline that respects the semantic structure of the document.
+
+TARGET DATA MODEL (END STATE)
+
+One row per race, minimum fields:
+
+meeting_date
+
+meeting_venue
+
+race_number
+
+distance
+
+prizemoney
+
+class
+
+rating_band (if present)
+
+sex_restrictions
+
+age_restrictions
+
+bonuses (e.g. VOBIS)
+
+conditions_text (raw, preserved)
+
+source_month
+
+Explicitly out of scope:
+
+entry / acceptance / ballot info
+
+historical archive
+
+race order enforcement
+
+ENVIRONMENT (LOCKED)
+
+OS: Windows
+
+Python: Installed
+
+IDE: VS Code
+
+Execution model: Local scripts
+
+Virtual environment: Used (venv)
+
+Downstream modeling: Power Query (user-owned)
+
+INPUT SOURCE DECISION (LOCKED)
+
+Two candidate inputs were evaluated:
+
+Calendar matrix / grid
+❌ Rejected
+
+layout-dependent
+
+ambiguous race boundaries
+
+poor machine structure
+
+Race program narrative section
+✅ Selected
+
+explicit race blocks
+
+consistent meeting structure
+
+semantically aligned with target schema
+
+The pipeline operates on the race program pages only, not the entire magazine.
+
+CORE ARCHITECTURAL PRINCIPLES (LOCKED)
+
+Deterministic rules only (no AI inference)
+
+Inspectable intermediate outputs
+
+Debuggable, staged pipeline
+
+Geometry-first, semantics later
+
+Preserve raw text wherever ambiguity exists
+
+Fail soft (log issues, don’t crash)
+
+Never jump directly from PDF → perfect dataset
+
+PIPELINE STAGES (AGREED)
+Stage 1 — Column-aware PDF text extraction ✅ COMPLETE
+
+Goal:
+Convert PDF pages into clean, linear text respecting column layout and removing layout noise.
+
+Key insight:
+The race program uses a 4-column magazine layout, which makes naïve text extraction unusable.
+
+Obstacles encountered
+
+Initial extraction interleaved text across columns
+
+pdfplumber appeared to “hang” on some pages
+
+Output was unusable for segmentation
+
+Resolution
+
+Implemented column-aware extraction using geometry
+
+Explicitly handled:
+
+4 equal-width columns
+
+left/right margins = 3%
+
+top margin = 6%
+
+bottom margin = 1%
+
+Extracted column by column (top → bottom), then concatenated left → right
+
+Limited extraction to pages 23–41 (race program section only)
+
+Result
+
+Clean, linear, readable text
+
+Meetings and races intact
+
+Headers/footers removed
+
+No content loss
+
+Output deemed “great” by user
+
+Artifacts saved to project documents:
+
+stage1_extract_text.py
+
+stage1_raw_text.txt
+
+Stage 2 — Meeting segmentation ⏭️ NEXT
+
+Goal:
+Split Stage 1 text into meeting-level blocks.
+
+Each meeting block should contain:
+
+meeting_date
+
+meeting_venue
+
+full contiguous text for all races in that meeting
+
+This stage relies on:
+
+consistent meeting headers
+
+cleaned text (headers already removed in Stage 1)
+
+Output:
+
+stage2_meetings.csv
+
+columns: meeting_id, meeting_date, venue, meeting_text
+
+Stage 3 — Race segmentation (PLANNED)
+
+Split each meeting block into individual race blocks based on race numbering.
+
+Output:
+
+stage3_races.csv
+
+one row per race with raw race text preserved
+
+Stage 4 — Field extraction (PLANNED)
+
+Deterministic extraction of:
+
+distance
+
+prizemoney
+
+class
+
+restrictions
+
+bonuses
+
+Strictness philosophy (LOCKED):
+
+Extract only when pattern is unambiguous
+
+Never guess
+
+Leave blanks where unclear
+
+Preserve raw race text
+
+Add metadata:
+
+parse_status (ok / partial / failed)
+
+parse_notes
+
+Stage 5 — Power Query modeling (USER-OWNED)
+
+Cleanup, normalization, validation, analytics schema.
+
+ERROR HANDLING STRATEGY (AGREED)
+
+Pipeline should never crash due to a single bad race
+
+Errors produce rows, not failures
+
+Maintain a parse_errors.csv
+
+Preserve raw text for all failures
+
+Log page, meeting, race number, and reason
+
+CURRENT PROJECT STATE (CHECKPOINT)
+
+Stage 1: COMPLETE and VERIFIED
+
+Column geometry solved
+
+Headers/footers removed
+
+Text is usable for semantic parsing
+
+Stage 1 script and output committed to project docs
+
+No work has begun yet on:
+
+meeting segmentation
+
+race segmentation
+
+field extraction
+
+This is intentional.
+
+OPEN DECISIONS / FUTURE CONSIDERATIONS
+
+To be handled in later stages:
+
+How meeting headers are detected (date + venue patterns)
+
+Whether meeting IDs are synthetic or derived
+
+Handling rare formatting anomalies
+
+How to tag source_month
+
+Whether to support multiple PDFs in one run
+
+Whether to externalize geometry settings to config
+
+Whether to auto-detect race program page ranges
+
+None of these block Stage 2.
+
+KEY LESSONS LEARNED (DO NOT REPEAT)
+
+Naïve PDF text extraction is unusable for multi-column layouts
+
+Geometry must be handled before semantics
+
+Stage inspection prevented wasted downstream work
+
+Do not attempt regex or parsing on interleaved text
+
+Stage 1 is where layout noise belongs — not later stages
+
+EXACT NEXT STEP FOR NEW CHAT
+
+Begin Stage 2: Meeting segmentation.
+
+The new agent should:
+
+Read stage1_raw_text.txt
+
+Inspect meeting header patterns
+
+Propose deterministic meeting boundary rules
+
+Output stage2_meetings.csv
+
+Preserve raw meeting text
+
+Keep logic conservative and inspectable
+
+SUGGESTED OPENING PROMPT FOR NEXT CHAT
+
+You are taking over an Inside Racing PDF parsing project at a Stage 1 checkpoint. Stage 1 (column-aware extraction) is complete and verified. Read the handover document carefully and proceed to design and implement Stage 2 (meeting segmentation) without revisiting earlier stages.
+
+END HANDOVER

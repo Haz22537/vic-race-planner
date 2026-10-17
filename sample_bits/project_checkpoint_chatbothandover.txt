@@ -1,0 +1,175 @@
+PROJECT: Inside Racing Race Program → Structured Race Dataset Pipeline
+
+STATE: Architecture agreed. Implementation not yet started.
+
+USER GOAL
+The user wants a repeatable monthly pipeline that converts Inside Racing PDF race programs into a structured dataset with 1 row per race. The dataset will feed Power Query for downstream modeling and analytics.
+
+This is not a formatting task. It is a deterministic parsing pipeline.
+
+The current goal is to design and implement the upstream extraction stages. Power Query cleanup will be handled by the user.
+
+TARGET DATA MODEL (1 row per race)
+
+Minimum required fields:
+
+* meeting_date
+* meeting_venue
+* race_number
+* distance
+* prizemoney
+* class
+* rating_band (if applicable)
+* sex_restrictions
+* age_restrictions
+* bonuses (e.g. VOBIS)
+* conditions_text (raw notes)
+* source_month
+
+Optional future fields:
+
+* apprentice allowances
+* handicap flags
+* trophy labels
+* metropolitan/country flag
+
+ENTRY/ACCEPTANCE/BALLOT info is NOT required.
+
+INPUT SOURCE DECISION
+
+Two candidate inputs were evaluated:
+
+1. Calendar matrix (visual grid)
+
+   * rejected
+   * too layout-dependent
+   * ambiguous race boundaries
+   * poor machine structure
+
+2. Race program narrative section (selected input)
+
+   * chosen upstream source
+   * explicit meeting blocks
+   * explicit race numbering
+   * race-level structure already present
+   * semantically aligned with target schema
+
+The race program format is structurally superior for parsing.
+
+The user confirmed:
+
+* formatting is stable month-to-month
+* section exists every issue
+* historical archive not required
+* race order not critical
+* meeting date + venue are critical
+
+ARCHITECTURAL MODEL
+
+Input PDF hierarchy:
+
+Document
+→ Meeting blocks
+→ Race blocks
+→ Structured race text
+
+The parser should follow this hierarchy.
+
+We are reconstructing semantic structure, not visual layout.
+
+PIPELINE DESIGN
+
+The pipeline is intentionally staged to allow inspection and debugging.
+
+Stage 1 — PDF text extraction
+Goal: Convert PDF → clean linear text in reading order.
+No interpretation yet.
+Output: raw text file or simple CSV.
+
+Stage 2 — Meeting segmentation
+Detect meeting headers and boundaries.
+Output: meeting_id + meeting_text_block.
+
+Stage 3 — Race segmentation
+Split meetings into numbered race blocks.
+Output: 1 row per race with raw race text.
+
+Stage 4 — Field extraction
+Pattern matching to parse:
+distance, prizemoney, class, restrictions, bonuses, notes.
+
+Output: structured CSV ready for Power Query.
+
+Stage 5 — Power Query modeling (handled by user)
+Normalization, tagging, validation, analytics schema.
+
+AI is responsible for stages 1–4.
+User owns stage 5.
+
+ENVIRONMENT ASSUMPTION
+
+The planned implementation uses:
+
+Python + pdfplumber
+
+Reason:
+
+* best text fidelity
+* stable reading order
+* deterministic extraction
+* repeatable monthly
+* low maintenance
+
+Workflow expectation:
+
+drop PDF → run script → CSV output → Power Query refresh
+
+No AI session needed after build.
+
+UNRESOLVED DECISIONS
+
+The following need clarification in the next session:
+
+1. Operating system (Windows/Mac)
+2. Python install status
+3. Preferred dev environment (VS Code / terminal)
+4. Folder structure for reusable pipeline
+5. Naming conventions for output schema
+6. How aggressive parsing should be in Stage 4
+7. Error handling strategy
+8. Handling rare formatting anomalies
+9. Whether to log unparsed races for review
+10. How to tag month/source metadata
+
+DESIGN PRINCIPLES
+
+* Deterministic rules, not AI inference
+* Human-readable intermediate outputs
+* Debuggable pipeline stages
+* Minimal hidden logic
+* Repeatable monthly workflow
+* Avoid fragile layout dependencies
+* Prioritize semantic parsing
+* Preserve raw text where ambiguity exists
+
+KEY INSIGHT
+
+We are parsing race descriptions, not a calendar.
+
+The race program section is already aligned with the target schema. The pipeline should respect the document’s semantic hierarchy instead of trying to reconstruct layout.
+
+NEXT STEP WHEN RESUMING
+
+Begin Stage 1 implementation:
+
+→ Write minimal Python extractor
+→ Produce raw text output
+→ Validate reading order
+→ Confirm meeting boundaries visible
+→ Iterate only after inspection
+
+Do NOT jump directly to full parsing.
+
+Small verifiable steps are required.
+
+END HANDOVER

@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Source PDFs and generated data (large / reproducible)
+*.pdf
+data/intermediate/
+data/output/
+*.xlsx
+~$*
+
+# Saved web page dumps
+racingcom/
