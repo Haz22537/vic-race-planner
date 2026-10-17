@@ -559,6 +559,9 @@ function bind() {
   });
   $("#download-csv").addEventListener("click", downloadCsv);
 
+  // A pasted link or the back button changes the hash without reloading the page
+  window.addEventListener("hashchange", () => { readHash(); renderAll(); });
+
   let rt;
   window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (currentTab() === "similar") renderSimilar(); }, 150); });
 }
