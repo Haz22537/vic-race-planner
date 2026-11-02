@@ -18,13 +18,18 @@ UA = {"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 def find_pdf_url(homepage: str, label: str) -> str:
     page = requests.get(homepage, headers=UA, timeout=30)
     page.raise_for_status()
-    # Prefer the anchor carrying the label; fall back to any IR-<MON><YY> PDF link
-    for m in re.finditer(r'<a\b[^>]*href="([^"]+\.pdf[^"]*)"[^>]*>(.*?)</a>', page.text, re.S | re.I):
-        if label.lower() in m.group(0).lower():
-            return html.unescape(m[1])
-    m = re.search(r'https://[^"\']+/IR-[A-Z]{3}\d{2}[^"\']*\.pdf[^"\']*', page.text)
+    text = html.unescape(page.text)
+    # The link has appeared both as a plain <a> tag (Oct 2026) and inside embedded JSON
+    # ({"href": "...pdf", "text": "Inside Racing Calendar"}, Nov 2026). So look for any PDF URL
+    # with the label close by, rather than relying on one page structure.
+    for m in re.finditer(r'https://[^"\'\s<>]+?\.pdf(?:\?[^"\'\s<>]*)?', text):
+        window = text[max(0, m.start() - 300): m.end() + 300]
+        if label.lower() in window.lower():
+            return m[0]
+    # Fallback: a PDF whose filename looks like an Inside Racing issue
+    m = re.search(r'https://[^"\'\s<>]+/(?:IR-[A-Z]{3}\d{2}|Inside-Racing)[^"\'\s<>]*\.pdf[^"\'\s<>]*', text, re.I)
     if m:
-        return html.unescape(m[0])
+        return m[0]
     raise RuntimeError(f"No '{label}' PDF link found on {homepage}")
 
 

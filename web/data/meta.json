@@ -1,5 +1,5 @@
 {
- "built_at": "2026-10-17T17:26:49",
+ "built_at": "2026-11-02T18:53:42",
  "editions": [
   {
    "edition_id": "IR-JAN26",
@@ -44,8 +44,19 @@
    "pages": "28-50",
    "meetings": 131,
    "races": 1053
+  },
+  {
+   "edition_id": "IR-NOV26",
+   "edition_code": "IR-NOV26",
+   "source_file": "Inside Racing November 2026 - Final Art.pdf",
+   "sha256": "9dca2b8318b1db0ccc9796879681bd4b60f3a314981329796ff77e2ef489fdab",
+   "coverage_start": "2026-11-01",
+   "coverage_end": "2027-01-31",
+   "pages": "25-43",
+   "meetings": 125,
+   "races": 1006
   }
  ],
- "latest_edition": "IR-OCT26",
- "race_count": 3466
+ "latest_edition": "IR-NOV26",
+ "race_count": 3801
 }

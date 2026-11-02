@@ -215,18 +215,33 @@ def build(cfg: dict, log=print) -> dict:
         missing = {k: state.pop(k) for k in [k for k, v in state.items()
                                               if lo <= v["meeting"]["meeting_date"] <= hi and k not in meetings]}
 
-        # A missing meeting + a new meeting at the same venue within 21 days = moved date
+        # A missing meeting may reappear as a new meeting that has moved:
+        #   - same date, different venue (e.g. Sandown Hillside -> Lakeside), if its races match up
+        #   - same venue, different date within 21 days, if the new date was already covered before
+        #     (a date beyond the previous issue's coverage is just new coverage, not a move)
+        def race_overlap(a, b):
+            pairs, _, _ = match_races(a["races"], b["races"])
+            strong = sum(1 for *_, s in pairs if s >= STRONG)
+            return strong / max(len(a["races"]), len(b["races"]), 1)
+
         moved_from = {}
         for key, cur in meetings.items():
-            if key in state:
+            if key in state or not missing:
                 continue
             m = cur["meeting"]
             d = date.fromisoformat(m["meeting_date"])
-            near = [k for k, v in missing.items() if v["meeting"]["venue_code"] == m["venue_code"]
-                    and abs((date.fromisoformat(v["meeting"]["meeting_date"]) - d).days) <= 21]
-            if near:
-                best = min(near, key=lambda k: abs((date.fromisoformat(missing[k]["meeting"]["meeting_date"]) - d).days))
-                moved_from[key] = missing.pop(best)
+            cands = []
+            for k, v in missing.items():
+                om = v["meeting"]
+                gap = abs((date.fromisoformat(om["meeting_date"]) - d).days)
+                if om["meeting_date"] == m["meeting_date"] and om["venue_code"] != m["venue_code"]:
+                    ov = race_overlap(v, cur)
+                    if ov >= 0.5:
+                        cands.append((1 - ov, k))
+                elif om["venue_code"] == m["venue_code"] and 0 < gap <= 21 and in_prior(m["meeting_date"]):
+                    cands.append((1 + gap, k))
+            if cands:
+                moved_from[key] = missing.pop(min(cands)[1])
 
         for key, old in missing.items():
             m = old["meeting"]
@@ -238,8 +253,13 @@ def build(cfg: dict, log=print) -> dict:
             prev = state.get(key)
             if key in moved_from:
                 prev = moved_from[key]
-                change("meeting", key, "", "meeting moved", "material", "meeting_date",
-                       prev["meeting"]["meeting_date"], m["meeting_date"], detail=m["venue_raw"])
+                pm = prev["meeting"]
+                if pm["meeting_date"] != m["meeting_date"]:
+                    change("meeting", key, "", "meeting moved", "material", "meeting_date",
+                           pm["meeting_date"], m["meeting_date"], detail=m["venue_raw"])
+                else:
+                    change("meeting", key, "", "meeting moved", "material", "venue",
+                           pm["venue_raw"], m["venue_raw"], detail=m["meeting_date"])
             if prev is None:
                 for r in cur["races"]:
                     uid_counter += 1
