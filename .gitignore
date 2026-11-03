@@ -25,3 +25,9 @@ config.local.toml
 data/work/
 data/*.db
 data/*.tmp
+
+# Added before move out of OneDrive
+*.duckdb
+*.duckdb.wal
+chrome_profile/
+node_modules/
