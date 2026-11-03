@@ -9,7 +9,7 @@ are where races are coming up while the pool of suitable horses is shrinking.
 
 ## The data
 Source: the RA harvester (separate project,
-`C:\Users\Harry\OneDrive\Documents\inglis_digital\00.Backlog_recon\data\ra`). It saves Racing Australia's
+`C:\dev\inglis_digital\00.Backlog_recon\data\ra`). It saves Racing Australia's
 **Nominations** page for every meeting as gzipped HTML, in
 `raw/{state}/{date}/{venue}__{type}/Nominations__{timestamp}.html.gz`. Nothing parses these pages yet.
 
