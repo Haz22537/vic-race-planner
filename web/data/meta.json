@@ -1,5 +1,5 @@
 {
- "built_at": "2026-11-02T18:53:42",
+ "built_at": "2026-12-05T14:50:52",
  "editions": [
   {
    "edition_id": "IR-JAN26",
@@ -55,8 +55,19 @@
    "pages": "25-43",
    "meetings": 125,
    "races": 1006
+  },
+  {
+   "edition_id": "IR-DEC26",
+   "edition_code": "IR-DEC26",
+   "source_file": "Inside Racing December 2026 - FA.pdf",
+   "sha256": "833d049db548e4d77c46f1c3993385290ba16551662c0fa6d9443ee719eae780",
+   "coverage_start": "2026-12-01",
+   "coverage_end": "2027-02-28",
+   "pages": "25-41",
+   "meetings": 117,
+   "races": 940
   }
  ],
- "latest_edition": "IR-NOV26",
- "race_count": 3801
+ "latest_edition": "IR-DEC26",
+ "race_count": 4086
 }
